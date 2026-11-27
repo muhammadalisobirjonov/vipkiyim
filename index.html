@@ -78,6 +78,14 @@ body.detail .eyebrow, body.detail .foot{opacity:0;transform:translateY(-12px);po
 .g svg,.flip svg{width:100%;height:100%;overflow:visible}
 .slice{filter:brightness(.72)}
 .cl{fill:var(--c)}
+.ph{position:absolute;inset:0;isolation:isolate}
+.ph > *{position:absolute;inset:0;width:100%;height:100%}
+.ph .fill{background:var(--c);-webkit-mask-size:100% 100%;mask-size:100% 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat}
+.ph .prt{background:none}
+.ph .mul{mix-blend-mode:multiply}
+.ph svg{overflow:visible}
+.ci .thumb{position:relative}
+.ci .thumb .tw{position:absolute;inset:-4px -8px -6px}
 .tag{position:absolute;left:55%;top:22%;width:calc(var(--pw) * .1);height:calc(var(--pw) * .15);z-index:5;
   background:linear-gradient(160deg,#efe3c8,#e2d2b0);border-radius:2px;box-shadow:0 2px 6px rgba(60,40,10,.18);
   transform:rotate(-5deg);transform-origin:50% -40%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.25em;
@@ -148,7 +156,7 @@ body.detail.ready .dui{opacity:1;pointer-events:auto;transform:none}
 .empty{color:var(--muted);font-size:14px;padding:18px 0 8px}
 .ci{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid #e6e0d6}
 .ci .thumb{width:54px;height:66px;flex:none;border-radius:10px;background:#ebe6de;display:grid;place-items:center;overflow:hidden}
-.ci .thumb svg{width:120%;height:120%;margin-top:6px}
+.ci .thumb > svg{width:120%;height:120%;margin-top:6px}
 .ci .meta{flex:1;min-width:0}
 .ci .meta b{display:block;font-weight:500;font-size:14px}
 .ci .meta span{font-size:12px;color:var(--muted)}
@@ -288,7 +296,7 @@ const EXTRA_COLORS = [
   { name: "Fuksiya",  hex: "#d6177b" },
 ];
 
-/* type: "hoodie" (xudi), "crew" (svitshot), "tee" (futbolka)
+/* type: "hoodie" (xudi) yoki "tee" (futbolka)
    O'z suratlaringizni qo'ymoqchi bo'lsangiz rang ichiga yozing:
    colors: [{ name:"Asl", hex:"#6a1628", front:"img/bordo-old.png", back:"img/bordo-orqa.png" }, ...]
    (fon shaffof PNG bo'lsin, kiyim ilgichda, 400x520 nisbatda) */
@@ -296,11 +304,11 @@ const PRODUCTS = [
   { id: "sut-xudi",     name: "Sut rang xudi",      type: "hoodie", price: 319000, color: "#ebe5d8" },
   { id: "grafit-tee",   name: "Grafit futbolka",    type: "tee",    price: 149000, color: "#4b4b4e" },
   { id: "shalfey-xudi", name: "Shalfey xudi",       type: "hoodie", price: 319000, color: "#8fa68b" },
-  { id: "shokolad-svt", name: "Shokolad svitshot",  type: "crew",   price: 259000, color: "#4f3528" },
+  { id: "shokolad-tee", name: "Shokolad futbolka",  type: "tee",    price: 139000, color: "#4f3528" },
   { id: "tunko-xudi",   name: "To'q ko'k xudi",     type: "hoodie", price: 339000, color: "#1f2b4c" },
   { id: "bordo-xudi",   name: "Bordo xudi",         type: "hoodie", price: 349000, color: "#6a1628" },
-  { id: "yashil-svt",   name: "O'rmon svitshot",    type: "crew",   price: 269000, color: "#21493a" },
-  { id: "melanj-svt",   name: "Melanj svitshot",    type: "crew",   price: 239000, color: "#b8b8b5" },
+  { id: "ormon-xudi",   name: "O'rmon xudi",        type: "hoodie", price: 329000, color: "#21493a" },
+  { id: "melanj-tee",   name: "Melanj futbolka",    type: "tee",    price: 139000, color: "#b8b8b5" },
   { id: "qora-xudi",    name: "Qora xudi",          type: "hoodie", price: 339000, color: "#1e1e20" },
   { id: "suyak-tee",    name: "Suyak futbolka",     type: "tee",    price: 129000, color: "#efe9dc" },
 ];
@@ -484,12 +492,31 @@ function garmentSVG(type, side, hex, noise = true) {
     ${g.details}${g.extra}</svg>`;
 }
 const hookSVG = () => `<svg viewBox="${VB}" aria-hidden="true">${HOOK}</svg>`;
-const sliceSVG = (type, hex) => `<svg viewBox="${VB}" aria-hidden="true">${geo(type, "front").sil.map(d => `<path d="${d}" fill="${hex}"/>`).join("")}</svg>`;
+const sliceSVG = (type, hex) => PHOTO[type]
+  ? `<div class="ph"><div class="fill" style="background:${hex};${maskStyle(PHOTO[type].front.img)}"></div></div>`
+  : `<svg viewBox="${VB}" aria-hidden="true">${geo(type, "front").sil.map(d => `<path d="${d}" fill="${hex}"/>`).join("")}</svg>`;
 
+/* real photo garments (recoloured in the browser): white garment photo used as
+   shading (multiply) over a colour fill cut out by the photo's own shape */
+const PHOTO = {
+  hoodie: { front: { img: "img/hoodie-front.png", printY: 226, printSize: 32 },
+            back:  { img: "img/hoodie-back.png",  printY: 196, printSize: 21 } },
+  tee:    { front: { img: "img/tee-front.png", hanger: "img/tee-front-hanger.png", printY: 168, printSize: 30 },
+            back:  { img: "img/tee-back.png",  hanger: "img/tee-back-hanger.png",  printY: 160, printSize: 20 } },
+};
+Object.values(PHOTO).forEach(t => Object.values(t).forEach(v => { [v.img, v.hanger].forEach(u => { if (u) { const im = new Image(); im.src = u; } }); }));
+const maskStyle = u => `-webkit-mask-image:url('${u}');mask-image:url('${u}')`;
+function photoFace(type, side, hex) {
+  const P = PHOTO[type][side];
+  return `<div class="ph" style="--c:${hex}"><div class="fill" style="${maskStyle(P.img)}"></div>
+    <div class="fill prt" style="${maskStyle(P.img)}"><svg viewBox="${VB}" aria-hidden="true">${printSVG(side, P, hex)}</svg></div>
+    <img class="mul" src="${P.img}" alt="" draggable="false">${P.hanger ? `<img src="${P.hanger}" alt="" draggable="false">` : ""}</div>`;
+}
+function garment(type, side, hex) { return PHOTO[type] ? photoFace(type, side, hex) : garmentSVG(type, side, hex); }
 function faceContent(p, ci, side) {
   const c = p.colors[ci];
   if (c[side]) return `<img src="${esc(c[side])}" alt="" draggable="false">`;
-  return garmentSVG(p.type, side, c.hex);
+  return garment(p.type, side, c.hex);
 }
 /* 3D body: slices for thickness + front (+ back) + hook */
 function body3D(p, ci, t, withBack) {
@@ -782,7 +809,7 @@ function renderCart() {
   box.innerHTML = state.cart.map((x, n) => {
     const p = PRODUCTS.find(q => q.id === x.id), col = p.colors.find(c => c.name === x.color) || p.colors[0];
     sum += p.price * x.qty;
-    return `<div class="ci"><div class="thumb">${col.front ? `<img src="${esc(col.front)}" alt="" style="width:100%">` : garmentSVG(p.type, "front", col.hex, false)}</div>
+    return `<div class="ci"><div class="thumb">${col.front ? `<img src="${esc(col.front)}" alt="" style="width:100%">` : `<div class="tw">${garment(p.type, "front", col.hex)}</div>`}</div>
       <div class="meta"><b>${esc(p.name)}</b><span>${esc(x.color)} · ${esc(x.size)} · ${money(p.price)} ${esc(CONFIG.currency)}</span></div>
       <div class="qty"><button data-n="${n}" data-d="-1" aria-label="Kamaytirish">−</button><output>${x.qty}</output><button data-n="${n}" data-d="1" aria-label="Ko'paytirish">+</button></div></div>`;
   }).join("") + `<div class="total"><span>Jami</span><strong>${money(sum)} ${esc(CONFIG.currency)}</strong></div>
