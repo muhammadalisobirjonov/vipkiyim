@@ -53,27 +53,31 @@ svg{display:block}
 .foot .l::before{content:"";width:22px;height:1px;background:var(--muted)}
 .foot .r{text-align:right}
 body.detail .top .logo, body.detail .top .icons .hide-d{opacity:0;pointer-events:none}
-body.detail .eyebrow, body.detail .foot{opacity:0;transform:translateY(-12px);pointer-events:none}
+body.detail .eyebrow, body.detail .foot{opacity:0;transform:translateY(-24px);pointer-events:none}
+.eyebrow,.foot{transition:opacity .55s ease, transform .95s cubic-bezier(.65,0,.35,1)!important}
 .top .logo,.top .hide-d{transition:opacity .4s var(--ease)}
 
 /* ---------- rope ---------- */
 .rope{position:fixed;left:0;top:0;width:100%;height:70px;z-index:3;pointer-events:none;
-  transform:translateY(calc(var(--rope-y) - 22px));transition:transform .8s var(--ease)}
+  transform:translateY(calc(var(--rope-y) - 22px));transition:transform .95s cubic-bezier(.65,0,.35,1)}
 
 /* ---------- rail ---------- */
 .rail{position:fixed;inset:0;z-index:4;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;touch-action:pan-x;
-  -webkit-overflow-scrolling:touch;transition:opacity .5s var(--ease)}
+  -webkit-overflow-scrolling:touch;transition:opacity .7s ease}
 .rail::-webkit-scrollbar{display:none}
 .track{position:relative;height:100%;display:flex;padding:0 calc(50vw - var(--gap) / 2)}
 .piece{flex:0 0 var(--gap);height:100%;position:relative;cursor:pointer;outline:none}
 .hang{position:absolute;left:50%;width:var(--pw);height:calc(var(--pw) * 1.3);margin-left:calc(var(--pw) / -2);
   top:calc(var(--rope-y) - var(--pw) * .058);transform-origin:52% 3.6%;will-change:transform;
-  transition:top .8s var(--ease), opacity .45s var(--ease);
+  transition:top .95s cubic-bezier(.65,0,.35,1), opacity .45s var(--ease);
   filter:drop-shadow(calc(var(--pw) * .035) calc(var(--pw) * .06) calc(var(--pw) * .04) rgba(70,50,30,.2));pointer-events:none}
 .piece .hit{position:absolute;left:50%;width:calc(var(--gap) * .92);margin-left:calc(var(--gap) * -.46);top:calc(var(--rope-y) + 10px);
   height:calc(var(--pw) * 1.15)}
-.g{position:absolute;inset:0;transform-style:preserve-3d;transform:perspective(1000px) rotateY(var(--turn,64deg));transition:transform .6s var(--ease)}
-.piece:hover .g{--turn:56deg}
+.g{position:absolute;inset:0;transform-style:preserve-3d;transform:perspective(1000px) rotateY(var(--turn,64deg));transition:transform .85s cubic-bezier(.65,0,.35,1)}
+@media (hover:hover){.piece:not(.focus):hover .g{--turn:56deg}}
+.piece.focus .g{--turn:0deg}
+.piece .tag{transition:opacity .3s ease}
+.piece.tagout .tag{opacity:0}
 .g > *{position:absolute;inset:0}
 .g svg,.flip svg{width:100%;height:100%;overflow:visible}
 .slice{filter:brightness(.72)}
@@ -113,7 +117,14 @@ body.detail .rail{opacity:0;pointer-events:none}
 .layer.top{-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-size:100% 200%;mask-size:100% 200%}
 .swipe-zone{position:fixed;z-index:9;display:none;touch-action:none;cursor:grab}
 body.detail .swipe-zone{display:block}
-.dui{position:fixed;z-index:10;opacity:0;pointer-events:none;transition:opacity .45s var(--ease), transform .55s var(--ease);transform:translateY(10px)}
+.dui{position:fixed;z-index:10;opacity:0;pointer-events:none;transition:opacity .5s ease, transform .7s cubic-bezier(.65,0,.35,1);transform:translateY(14px)}
+#swatches.dui{transform:translateX(12px)}
+.fname{position:fixed;left:16px;bottom:calc(52px + env(safe-area-inset-bottom));z-index:6;font-family:var(--serif);font-size:clamp(30px,8vw,44px);line-height:1;pointer-events:none;
+  opacity:0;transform:translateY(12px);transition:opacity .6s ease, transform .8s cubic-bezier(.65,0,.35,1)}
+body.focusing .fname{opacity:1;transform:none;transition-delay:.35s}
+body.detail .fname{opacity:0;transform:translateY(-30px);transition-delay:0s}
+body.focusing .foot .l{opacity:0}
+.foot .l{transition:opacity .5s ease}
 body.detail.ready .dui{opacity:1;pointer-events:auto;transform:none}
 .close{left:16px;top:calc(12px + env(safe-area-inset-top));z-index:21}
 .glass{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:rgba(250,248,244,.72);
@@ -234,6 +245,7 @@ body.detail.ready .dui{opacity:1;pointer-events:auto;transform:none}
 
 <div class="rail" id="rail"><div class="track" id="track"></div></div>
 
+<div class="fname" id="fName" aria-live="polite"></div>
 <div class="foot" id="foot"><div class="l" id="footL"></div><div class="r" id="footR"></div></div>
 
 <!-- detail -->
@@ -545,7 +557,7 @@ function body3D(p, ci, t, withBack) {
 /* =====================================================================
    3) RAIL (asosiy sahifa)
    ===================================================================== */
-const state = { colors: PRODUCTS.map(() => 0), open: -1, pushed: false, busy: false, rot: 0, ci: 0, size: CONFIG.sizes[1] || CONFIG.sizes[0], cart: [] };
+const state = { colors: PRODUCTS.map(() => 0), focus: -1, focusX: 0, tweening: false, open: -1, pushed: false, busy: false, rot: 0, ci: 0, size: CONFIG.sizes[1] || CONFIG.sizes[0], cart: [] };
 let W, H, PW, GAP, PWD, ROPE_HOME, ROPE_DET, SAG;
 const track = $("#track"), rail = $("#rail"), stage = $("#stage"), flip = $("#flip");
 
@@ -569,9 +581,10 @@ const pieces = () => [...track.children];
 function layout() {
   W = innerWidth; H = innerHeight;
   const mob = W < 900;
-  ROPE_HOME = (mob ? 128 : 150) + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--sat")) || 0);
+  ROPE_HOME = mob ? 128 : 150;
   const avail = H - ROPE_HOME - (mob ? 70 : 90);
   PW = Math.max(170, Math.min(avail / 1.3, W * .86, 440));
+  ROPE_HOME = Math.max(ROPE_HOME, Math.min(ROPE_HOME + 80, (H - PW * 1.22) / 2 - 10));
   GAP = PW * .44;
   ROPE_DET = mob ? 60 : 72;
   const infoH = 232;
@@ -589,37 +602,91 @@ function layout() {
 }
 const sagAt = x => { const t = x / W; return 4 * SAG * t * (1 - t); };
 
-/* sway physics */
-const sway = PRODUCTS.map((_, i) => ({ a: 0, v: 0, k: .055 + (i % 3) * .008 }));
+/* ---------- motion settings (video uslubida: sekin, yumshoq) ---------- */
+const EASE = "cubic-bezier(.65,0,.35,1)";      // ease-in-out, soft both ends
+const T_TURN = 850, T_HOLD = 450, T_ZOOM = 950;
+const easeIO = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+/* sway physics + neighbours sliding apart around the focused piece */
+const sway = PRODUCTS.map((_, i) => ({ a: 0, v: 0, k: .055 + (i % 3) * .008, x: 0 }));
 let lastX = 0, lastT = 0, vel = 0, running = false;
+const shiftFor = j => state.focus < 0 || j === state.focus ? 0 : Math.sign(j - state.focus) * PW * .27;
 function tick(now) {
-  const x = rail.scrollLeft, dt = Math.max(1, now - lastT);
+  const x = rail.scrollLeft, dt = Math.max(1, now - lastT), f = Math.min(1, dt / 16.7);
   vel = vel * .7 + ((x - lastX) / dt) * .3; lastX = x; lastT = now;
   let moving = Math.abs(vel) > .01;
   pieces().forEach((el, i) => {
     const s = sway[i], cx = el.offsetLeft + GAP / 2 - x;
-    const target = Math.max(-9, Math.min(9, vel * 3.2));
-    s.v += (target - s.a) * s.k; s.v *= .9; s.a += s.v;
-    if (Math.abs(s.v) > .01 || Math.abs(s.a - target) > .02) moving = true;
-    el.firstElementChild.style.transform = `translateY(${sagAt(Math.max(-W * .3, Math.min(W * 1.3, cx))).toFixed(1)}px) rotate(${s.a.toFixed(2)}deg)`;
+    const target = state.tweening ? 0 : Math.max(-8, Math.min(8, vel * 3));
+    s.v += (target - s.a) * s.k * f; s.v *= Math.pow(.9, f); s.a += s.v * f;
+    const tx = shiftFor(i); s.x += (tx - s.x) * (1 - Math.pow(1 - .085, f));
+    if (Math.abs(s.v) > .01 || Math.abs(s.a - target) > .02 || Math.abs(tx - s.x) > .3) moving = true;
+    const px = cx + s.x;
+    el.firstElementChild.style.transform = `translate(${s.x.toFixed(1)}px,${sagAt(Math.max(-W * .3, Math.min(W * 1.3, px))).toFixed(1)}px) rotate(${s.a.toFixed(2)}deg)`;
   });
-  if (moving) requestAnimationFrame(tick); else running = false;
+  if (moving || state.tweening) requestAnimationFrame(tick); else running = false;
 }
 function kick() { if (!running) { running = true; lastT = performance.now(); lastX = rail.scrollLeft; requestAnimationFrame(tick); } }
-rail.addEventListener("scroll", kick, { passive: true });
+rail.addEventListener("scroll", () => {
+  kick();
+  if (state.focus >= 0 && !state.tweening && !state.busy && state.open < 0 && Math.abs(rail.scrollLeft - state.focusX) > 40) unfocus();
+}, { passive: true });
 rail.addEventListener("wheel", e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { rail.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
+
+/* smooth scroll tween (own easing, so it matches the turn) */
+function tweenScroll(to, ms) {
+  const from = rail.scrollLeft, t0 = performance.now();
+  to = Math.max(0, Math.min(rail.scrollWidth - W, to));
+  state.tweening = true; kick();
+  return new Promise(res => {
+    (function step(now) {
+      const t = Math.min(1, (now - t0) / ms);
+      rail.scrollLeft = from + (to - from) * easeIO(t);
+      if (t < 1) requestAnimationFrame(step); else { state.tweening = false; state.focusX = rail.scrollLeft; res(); }
+    })(t0);
+  });
+}
 
 /* mouse drag-to-scroll on desktop */
 let drag = null;
 rail.addEventListener("pointerdown", e => { if (e.pointerType !== "mouse") return; drag = { x: e.clientX, s: rail.scrollLeft, moved: false }; });
-addEventListener("pointermove", e => { if (!drag) return; const dx = e.clientX - drag.x; if (Math.abs(dx) > 4) drag.moved = true; rail.scrollLeft = drag.s - dx; });
+addEventListener("pointermove", e => { if (!drag) return; const dx = e.clientX - drag.x; if (Math.abs(dx) > 4) drag.moved = true; if (drag.moved) rail.scrollLeft = drag.s - dx; });
 addEventListener("pointerup", () => { setTimeout(() => drag = null, 0); });
 
 track.addEventListener("click", e => {
   if (drag && drag.moved) return;
-  const el = e.target.closest(".piece"); if (el) openDetail(+el.dataset.i, true);
+  const el = e.target.closest(".piece"); if (el) focusPiece(+el.dataset.i, true);
 });
-track.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { const el = e.target.closest(".piece"); if (el) { e.preventDefault(); openDetail(+el.dataset.i, true); } } });
+track.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { const el = e.target.closest(".piece"); if (el) { e.preventDefault(); focusPiece(+el.dataset.i, true); } } });
+
+/* STEP 1 — tap: piece turns to face you right on the rail, neighbours make room, name appears.
+   STEP 2 — after a short pause the scene glides up into the detail view. */
+let focusTimer = 0, focusSeq = 0;
+function focusPiece(i, push) {
+  if (state.busy || state.open >= 0) return;
+  if (state.focus === i) { clearTimeout(focusTimer); openDetail(i, push); return; }
+  if (state.focus >= 0) pieces()[state.focus].classList.remove("focus", "tagout");
+  closeSheets();
+  const el = pieces()[i]; if (!el) return;
+  state.focus = i; const seq = ++focusSeq;
+  el.classList.add("focus");
+  $("#fName").textContent = PRODUCTS[i].name;
+  document.body.classList.add("focusing");
+  tweenScroll(el.offsetLeft + GAP / 2 - W / 2, T_TURN);
+  clearTimeout(focusTimer);
+  focusTimer = setTimeout(() => {
+    if (seq !== focusSeq || state.focus !== i) return;
+    el.classList.add("tagout");
+    focusTimer = setTimeout(() => { if (seq === focusSeq && state.focus === i) openDetail(i, push); }, 260);
+  }, T_TURN + T_HOLD - 260);
+  kick();
+}
+function unfocus() {
+  clearTimeout(focusTimer); focusSeq++;
+  if (state.focus >= 0) pieces()[state.focus].classList.remove("focus", "tagout");
+  state.focus = -1; document.body.classList.remove("focusing"); kick();
+}
 
 /* =====================================================================
    4) DETAIL — o'girish, rang almashtirish, savatga qo'shish
@@ -652,70 +719,78 @@ function renderDetail(i) {
 
 function setRot(deg, anim = true) {
   state.rot = deg;
-  flip.style.transition = anim ? "transform .6s cubic-bezier(.22,.8,.2,1)" : "none";
+  flip.style.transition = anim ? `transform .75s ${EASE}` : "none";
   flip.style.setProperty("--rot", deg + "deg");
   const back = Math.round(Math.abs(deg) / 180) % 2 === 1;
   $("#dot0").classList.toggle("on", !back); $("#dot1").classList.toggle("on", back);
   $("#dHint").textContent = (back ? "Orqa tomoni" : "Old tomoni") + " · aylantirish uchun suring";
 }
 
+/* where the focused rail piece sits once the rope is at its home height */
+function railRect(i) {
+  const el = pieces()[i];
+  const cx = el.offsetLeft + GAP / 2 - rail.scrollLeft;
+  return { left: cx - PW / 2, top: ROPE_HOME - PW * .058 + sagAt(cx), width: PW };
+}
+
 function openDetail(i, push) {
   if (state.busy || state.open >= 0) return;
-  closeSheets();
   const el = pieces()[i]; if (!el) return;
   state.busy = true; state.open = i;
   const from = el.firstElementChild.getBoundingClientRect();
+  renderDetail(i); placeDetail();
+  // stage takes over exactly where the (already front-facing) piece hangs — no jump
+  const s = from.width / PWD;
+  stage.style.transform = `translate(${from.left - stageRect.x}px,${from.top - stageRect.y}px) scale(${s})`;
+  stage.classList.add("on");
+  el.classList.add("ghost");
+  stage.getBoundingClientRect();
   document.body.classList.add("detail");
   document.documentElement.style.setProperty("--rope-y", ROPE_DET + "px");
-  el.classList.add("ghost");
-  renderDetail(i); placeDetail();
-  stage.classList.add("on");
-  const s = from.width / PWD;
-  const anim = stage.animate([
-    { transform: `translate(${from.left - stageRect.x}px,${from.top - stageRect.y}px) scale(${s})` },
-    { transform: "none" }], { duration: 800, easing: "cubic-bezier(.22,.8,.2,1)" });
-  flip.animate([{ transform: "perspective(1400px) rotateY(64deg)" }, { transform: "perspective(1400px) rotateY(0deg)" }],
-    { duration: 900, easing: "cubic-bezier(.3,.7,.2,1)" });
-  setTimeout(() => document.body.classList.add("ready"), 420);
-  anim.onfinish = () => { state.busy = false; };
+  stage.style.transition = `transform ${T_ZOOM}ms ${EASE}`;
+  stage.style.transform = "none";
+  setTimeout(() => document.body.classList.add("ready"), T_ZOOM * .55);
+  setTimeout(() => { state.busy = false; }, T_ZOOM);
   if (push) { history.pushState({ p: PRODUCTS[i].id }, "", "#" + PRODUCTS[i].id); state.pushed = true; } else state.pushed = false;
 }
 
-function closeDetail() {
+async function closeDetail() {
   if (state.busy || state.open < 0) return;
   const i = state.open, el = pieces()[i];
   state.busy = true;
   document.body.classList.remove("ready");
-  // refresh rail piece with chosen colour
-  el.firstElementChild.innerHTML = railItem(i);
+  // turn back to the front first (as in the video), then glide down
+  const front = Math.round(state.rot / 360) * 360;
+  if (state.rot !== front) { setRot(front); await wait(700); } else await wait(220);
+  el.firstElementChild.innerHTML = railItem(i);           // rail piece gets the chosen colour
+  const r = railRect(i), s = r.width / PWD;
+  document.body.classList.remove("detail");
   document.documentElement.style.setProperty("--rope-y", ROPE_HOME + "px");
-  const r = el.firstElementChild.getBoundingClientRect(), dy = ROPE_HOME - ROPE_DET;
-  const s = r.width / PWD;
-  setTimeout(() => document.body.classList.remove("detail"), 120);
-  const back = Math.round(state.rot / 180) * 180;
-  flip.style.transition = "none";
-  flip.animate([{ transform: `perspective(1400px) rotateY(${state.rot}deg)` }, { transform: `perspective(1400px) rotateY(${back + 64}deg)` }],
-    { duration: 750, easing: "cubic-bezier(.4,0,.2,1)", fill: "forwards" });
-  const anim = stage.animate([{ transform: "none" },
-    { transform: `translate(${r.left - stageRect.x}px,${r.top + dy - stageRect.y}px) scale(${s})` }],
-    { duration: 780, easing: "cubic-bezier(.5,0,.2,1)", fill: "forwards" });
-  anim.onfinish = () => {
-    el.classList.remove("ghost"); stage.classList.remove("on");
-    stage.getAnimations().forEach(a => a.cancel()); flip.getAnimations().forEach(a => a.cancel());
-    flip.innerHTML = ""; state.open = -1; state.busy = false; kick();
-  };
+  stage.style.transition = `transform ${T_ZOOM}ms ${EASE}`;
+  stage.style.transform = `translate(${r.left - stageRect.x}px,${r.top - stageRect.y}px) scale(${s})`;
+  await wait(T_ZOOM + 20);
+  const hang = el.firstElementChild;
+  hang.style.transition = "none"; el.classList.remove("ghost"); hang.getBoundingClientRect();
+  await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));   // rail piece is painted first…
+  hang.style.transition = "";
+  stage.classList.remove("on"); stage.style.transition = "none"; stage.style.transform = "";   // …then the stage leaves
+  el.classList.remove("tagout");
+  flip.innerHTML = ""; state.open = -1; state.busy = false;
+  await wait(T_HOLD);
+  if (state.focus === i && state.open < 0) unfocus();     // turns back to its side, neighbours return
 }
 function requestClose() {
+  if (state.busy) return;
   if (state.pushed) history.back(); else { if (location.hash) history.replaceState(null, "", location.pathname + location.search); closeDetail(); }
 }
 $("#bClose").addEventListener("click", requestClose);
 addEventListener("popstate", () => {
   const id = location.hash.slice(1), i = PRODUCTS.findIndex(p => p.id === id);
   if (state.open >= 0 && i !== state.open) { state.pushed = false; closeDetail(); }
-  else if (state.open < 0 && i >= 0) openDetail(i, false);
+  else if (state.open < 0 && i >= 0) focusPiece(i, false);
 });
 addEventListener("keydown", e => {
-  if (e.key === "Escape") { if (document.querySelector(".sheet.on")) closeSheets(); else if (state.open >= 0) requestClose(); }
+  if (e.key === "Escape") { if (document.querySelector(".sheet.on")) closeSheets(); else if (state.open >= 0) requestClose(); else if (state.focus >= 0) unfocus(); }
   if (state.open >= 0 && !document.querySelector(".sheet.on")) {
     if (e.key === "ArrowLeft") setRot(state.rot - 180); if (e.key === "ArrowRight") setRot(state.rot + 180);
   }
@@ -843,7 +918,7 @@ function renderResults(q) {
     const b = document.createElement("button"); b.className = "res";
     const n = document.createElement("b"); n.style.fontWeight = 500; n.textContent = p.name;
     const s = document.createElement("span"); s.textContent = `${money(p.price)} ${CONFIG.currency}`;
-    b.append(n, s); b.addEventListener("click", () => { closeSheets(); scrollToPiece(i); setTimeout(() => openDetail(i, true), 450); });
+    b.append(n, s); b.addEventListener("click", () => { closeSheets(); setTimeout(() => focusPiece(i, true), 300); });
     box.append(b);
   });
 }
@@ -866,7 +941,7 @@ layout(); buildRail(); updateBadge();
 rail.scrollLeft = 0;
 requestAnimationFrame(() => { const start = W >= 900 ? Math.floor((PRODUCTS.length - 1) / 2) : Math.min(1, PRODUCTS.length - 1); rail.scrollLeft = pieces()[start].offsetLeft + GAP - W / 2; kick(); });
 let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { const keep = rail.scrollLeft / Math.max(1, GAP); layout(); buildRail(); rail.scrollLeft = keep * GAP; kick(); if (state.open >= 0) { pieces()[state.open].classList.add("ghost"); renderDetail(state.open); } }, 150); });
-{ const id = location.hash.slice(1), i = PRODUCTS.findIndex(p => p.id === id); if (i >= 0) setTimeout(() => { scrollToPiece(i); setTimeout(() => openDetail(i, false), 500); }, 200); }
+{ const id = location.hash.slice(1), i = PRODUCTS.findIndex(p => p.id === id); if (i >= 0) setTimeout(() => focusPiece(i, false), 300); }
 </script>
 </body>
 </html>
